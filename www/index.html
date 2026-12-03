@@ -61,7 +61,6 @@
       flex-direction: column;
     }
 
-    /* Top Bar Header */
     .app-header {
       display: flex;
       align-items: center;
@@ -121,7 +120,6 @@
       box-shadow: 0 0 8px var(--accent-income);
     }
 
-    /* Main Balance Card */
     .balance-card {
       background: linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%);
       border: 1px solid rgba(255, 255, 255, 0.15);
@@ -179,7 +177,6 @@
       transform: scale(1.1);
     }
 
-    /* Summary Grid */
     .summary-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -239,7 +236,6 @@
       transition: color 0.3s ease;
     }
 
-    /* Scrollable Main Area (Pasar Uang + Riwayat Transaksi) */
     .content-scroll {
       flex: 1;
       min-height: 0;
@@ -261,7 +257,6 @@
       border-radius: 10px;
     }
 
-    /* Market Section (JPY & SGD + Rentang 1HR / 1BLN / 1TH + Area Chart) */
     .market-card {
       background: var(--glass-card);
       border: 1px solid var(--glass-border);
@@ -452,7 +447,6 @@
       overflow: visible;
     }
 
-    /* History Section */
     .section-header {
       display: flex;
       justify-content: space-between;
@@ -579,7 +573,6 @@
       transform: scale(0.92);
     }
 
-    /* Tombol + Mengambang di Bawah Tengah (Warna Kartu Gelap Tanpa Glow) */
     .fab-center-btn {
       position: absolute;
       bottom: 20px;
@@ -613,7 +606,6 @@
       transform: translateX(-50%) scale(0.95);
     }
 
-    /* Modal Styling */
     .modal-overlay {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
@@ -782,7 +774,6 @@
     .status-msg.success { color: var(--accent-income); }
     .status-msg.error { color: var(--accent-expense); }
 
-    /* Modal Konfirmasi Hapus Kustom */
     .confirm-modal-overlay {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
@@ -874,7 +865,6 @@
 <body>
 
   <div class="mobile-frame">
-    <!-- Top Bar Header -->
     <div class="app-header">
       <div class="header-user">
         <div class="avatar-icon">👛</div>
@@ -886,7 +876,6 @@
       <div class="status-badge">Live Update</div>
     </div>
 
-    <!-- Main Balance Card -->
     <div class="balance-card">
       <div class="balance-header">
         <span class="balance-title">Saldo Akumulasi</span>
@@ -903,7 +892,6 @@
       </div>
     </div>
 
-    <!-- Summary Cards Grid -->
     <div class="summary-grid">
       <div class="summary-card income">
         <div class="summary-top">
@@ -924,9 +912,7 @@
       </div>
     </div>
 
-    <!-- Scrollable Area: Pasar Uang + Riwayat Transaksi -->
     <div class="content-scroll">
-      <!-- Pasar Uang (Jepang JPY & Singapura SGD - Rentang 1HR / 1BLN / 1TH) -->
       <div class="market-card">
         <div class="market-header">
           <div class="market-title-group">
@@ -939,7 +925,7 @@
               <button type="button" class="range-btn" data-range="1BLN" onclick="setMarketRange('1BLN')">1BLN</button>
               <button type="button" class="range-btn active" data-range="1TH" onclick="setMarketRange('1TH')">1TH</button>
             </div>
-            <button type="button" class="refresh-market-btn" id="refreshMarketBtn" onclick="fetchMarketRates()" title="Perbarui Kurs">
+            <button type="button" class="refresh-market-btn" id="refreshMarketBtn" onclick="fetchMarketRates(true)" title="Perbarui Kurs & Simpan Snapshot">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="23 4 23 10 17 10"></polyline>
                 <polyline points="1 20 1 14 7 14"></polyline>
@@ -950,7 +936,6 @@
         </div>
 
         <div class="market-grid">
-          <!-- 1 JPY -> IDR -->
           <div class="fx-box">
             <div class="fx-top">
               <span class="fx-pair">🇯🇵 1 JPY</span>
@@ -965,7 +950,6 @@
             </div>
           </div>
 
-          <!-- 1 SGD -> IDR -->
           <div class="fx-box">
             <div class="fx-top">
               <span class="fx-pair">🇸🇬 1 SGD</span>
@@ -982,7 +966,6 @@
         </div>
       </div>
 
-      <!-- Transaction History List -->
       <div>
         <div class="section-header">
           <div class="section-title">Riwayat Transaksi Terbaru</div>
@@ -993,7 +976,6 @@
       </div>
     </div>
 
-    <!-- Tombol + Mengambang di Bawah Tengah -->
     <button type="button" class="fab-center-btn" onclick="openModal('Pengeluaran')" title="Tambah Pemasukan atau Pengeluaran" aria-label="Tambah Pemasukan atau Pengeluaran">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
         <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -1002,7 +984,6 @@
     </button>
   </div>
 
-  <!-- Modal Form -->
   <div class="modal-overlay" id="modalOverlay" onclick="handleOutsideClick(event)">
     <div class="modal-card" id="modalCard">
       <div class="modal-header">
@@ -1047,7 +1028,6 @@
     </div>
   </div>
 
-  <!-- Modal Konfirmasi Hapus Kustom -->
   <div class="confirm-modal-overlay" id="confirmDeleteModal" onclick="closeDeleteModal()">
     <div class="confirm-card" onclick="event.stopPropagation()">
       <div class="confirm-icon">🗑️</div>
@@ -1061,8 +1041,8 @@
   </div>
 
   <script>
-    const SUPABASE_URL = 'https://vjoalxmpomddkgjrmsio.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_2xxeWUZrBj8uFmjDcS855Q_3KfwBP2j';
+    const SUPABASE_URL = 'https://cgsslmcogkxkkswfqazj.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_zzs6Xim10YAJqDzhMBxEOA_B2ZW4uoV';
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     let activeType = 'Pengeluaran';
@@ -1072,7 +1052,6 @@
     let latestExpenseVal = 0;
     let latestBalanceVal = 0;
 
-    // State Pasar Uang (Default langsung 1TH)
     let activeMarketRange = '1TH';
     let latestMarketData = null;
 
@@ -1091,6 +1070,13 @@
       }
       this.value = Number(rawDigits).toLocaleString('id-ID');
     });
+
+    function computePercentChange(current, base) {
+      if (typeof current !== 'number' || typeof base !== 'number' || Number.isNaN(current) || Number.isNaN(base) || base <= 0) {
+        return 0;
+      }
+      return ((current - base) / base) * 100;
+    }
 
     function formatIdrRate(value) {
       if (typeof value !== 'number' || Number.isNaN(value)) return 'Rp —';
@@ -1190,8 +1176,8 @@
       const jpyEntry = jpyByRange[activeMarketRange] || jpyByRange['1TH'];
       const sgdEntry = sgdByRange[activeMarketRange] || sgdByRange['1TH'];
 
-      const jpyPct = jpyEntry && jpyEntry.base > 0 ? ((jpyRate - jpyEntry.base) / jpyEntry.base) * 100 : 0;
-      const sgdPct = sgdEntry && sgdEntry.base > 0 ? ((sgdRate - sgdEntry.base) / sgdEntry.base) * 100 : 0;
+      const jpyPct = computePercentChange(jpyRate, jpyEntry && jpyEntry.base);
+      const sgdPct = computePercentChange(sgdRate, sgdEntry && sgdEntry.base);
 
       renderChangeBadge(document.getElementById('jpyChangeBadge'), jpyPct);
       renderChangeBadge(document.getElementById('sgdChangeBadge'), sgdPct);
@@ -1219,9 +1205,6 @@
       renderMarketForRange();
     }
 
-    /* =========================================================================
-       LAPIS DATA TERPUSAT (MULTI-SUMBER + SNAPSHOT LOKAL AGAR TAHAN BANTING)
-       ========================================================================= */
     function getDateOffsetIso(daysAgo) {
       const d = new Date();
       d.setDate(d.getDate() - daysAgo);
@@ -1314,7 +1297,14 @@
     function composeRangePack(points, latestRate) {
       const clean = points.length >= 2 ? points : buildDistinctFallbackSeries(latestRate, 'jpy');
       const rate1d = findNearestDistinctBaseRate(clean, latestRate);
-      const slice1m = clean.slice(-Math.min(clean.length, 5)).map(p => p.rate);
+
+      const cutoff1mMs = Date.now() - 32 * 24 * 60 * 60 * 1000;
+      const filtered1m = clean.filter(pt => {
+        const t = new Date(pt.date + 'T00:00:00').getTime();
+        return !Number.isNaN(t) && t >= cutoff1mMs;
+      });
+      const source1m = filtered1m.length >= 2 ? filtered1m : clean;
+      const slice1m = source1m.map(p => p.rate);
       slice1m[slice1m.length - 1] = latestRate;
       const base1m = slice1m.length >= 2 ? slice1m[0] : rate1d;
 
@@ -1329,18 +1319,33 @@
       };
     }
 
-    async function fetchMarketRates() {
+    async function saveManualSnapshotToSupabase(payload) {
+      try {
+        const { error } = await supabaseClient
+          .from('fx_snapshots')
+          .upsert([payload], { onConflict: 'id' });
+        if (error) {
+          console.warn('Supabase fx_snapshots upsert warning:', error.message);
+          return false;
+        }
+        return true;
+      } catch (err) {
+        console.warn('Supabase fx_snapshots upsert error:', err);
+        return false;
+      }
+    }
+
+    async function fetchMarketRates(isManualRefresh = false) {
       const btn = document.getElementById('refreshMarketBtn');
       const statusEl = document.getElementById('marketStatusText');
       btn.classList.add('spinning');
-      statusEl.textContent = '• Sync...';
+      statusEl.textContent = isManualRefresh ? '• Saving...' : '• Sync...';
 
       const todayIso = getDateOffsetIso(0);
       const offsets = [365, 240, 120, 60, 30, 14, 7, 5, 4, 3, 2, 1];
       let sourceLabel = 'CurrencyAPI';
 
       try {
-        // 1. Coba ambil kurs terbaru + titik historis dari CurrencyAPI
         const [jpyLatest, sgdLatest, jpyHistRaw, sgdHistRaw] = await Promise.all([
           fetchFawazPoint('jpy', 'latest'),
           fetchFawazPoint('sgd', 'latest'),
@@ -1351,7 +1356,6 @@
         let jpyRate = jpyLatest ? jpyLatest.rate : null;
         let sgdRate = sgdLatest ? sgdLatest.rate : null;
 
-        // 2. Jika salah satu kurs terbaru gagal, gunakan OpenFX sebagai sumber cadangan
         if (jpyRate === null || sgdRate === null) {
           const openFx = await fetchOpenFxLatestRates();
           if (jpyRate === null) jpyRate = openFx.jpyRate;
@@ -1377,19 +1381,43 @@
         const jpyPoints = mergedJpy.length >= 2 ? mergedJpy : buildDistinctFallbackSeries(jpyRate, 'jpy');
         const sgdPoints = mergedSgd.length >= 2 ? mergedSgd : buildDistinctFallbackSeries(sgdRate, 'sgd');
 
+        const jpyByRange = composeRangePack(jpyPoints, jpyRate);
+        const sgdByRange = composeRangePack(sgdPoints, sgdRate);
+
         const jamMenit = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
         latestMarketData = {
           jpyRate,
           sgdRate,
-          jpyByRange: composeRangePack(jpyPoints, jpyRate),
-          sgdByRange: composeRangePack(sgdPoints, sgdRate),
+          jpyByRange,
+          sgdByRange,
           sourceLabel,
           updatedTime: jamMenit
         };
 
         localStorage.setItem('catatan_fx_unified_cache', JSON.stringify(latestMarketData));
+
+        let savedToCloud = false;
+        if (isManualRefresh) {
+          savedToCloud = await saveManualSnapshotToSupabase({
+            id: 'latest_manual',
+            jpy_rate: jpyRate,
+            sgd_rate: sgdRate,
+            jpy_1hr_pct: computePercentChange(jpyRate, jpyByRange['1HR'].base),
+            sgd_1hr_pct: computePercentChange(sgdRate, sgdByRange['1HR'].base),
+            jpy_1bln_pct: computePercentChange(jpyRate, jpyByRange['1BLN'].base),
+            sgd_1bln_pct: computePercentChange(sgdRate, sgdByRange['1BLN'].base),
+            jpy_1th_pct: computePercentChange(jpyRate, jpyByRange['1TH'].base),
+            sgd_1th_pct: computePercentChange(sgdRate, sgdByRange['1TH'].base),
+            source_label: sourceLabel,
+            fetched_at: new Date().toISOString()
+          });
+        }
+
         renderMarketForRange();
+        if (isManualRefresh && savedToCloud) {
+          statusEl.textContent = `• Saved ${jamMenit}`;
+        }
       } catch (err) {
         console.warn('Market fetch error:', err);
         const cachedRaw = localStorage.getItem('catatan_fx_unified_cache');
@@ -1705,7 +1733,7 @@
     }
 
     fetchData();
-    fetchMarketRates();
+    fetchMarketRates(false);
   </script>
 </body>
 </html>
