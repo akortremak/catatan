@@ -2,7 +2,6 @@ name: Daily FX Notification
 
 on:
   schedule:
-  # Berjalan setiap hari pukul 00:30 UTC (07:30 WIB)
     - cron: '30 0 * * *'
   workflow_dispatch:
 
@@ -14,10 +13,15 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SUPABASE_URL: "https://cgsslmcogkxkkswfqazj.supabase.co"
+          SUPABASE_KEY: "sb_publishable_zzs6Xim10YAJqDzhMBxEOA_B2ZW4uoV"
         run: |
           node -e '
             const token = process.env.TELEGRAM_BOT_TOKEN;
             const chatId = process.env.TELEGRAM_CHAT_ID;
+            const sbUrl = process.env.SUPABASE_URL;
+            const sbKey = process.env.SUPABASE_KEY;
+
             if (!token || !chatId) {
               console.error("Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID");
               process.exit(1);
@@ -29,11 +33,11 @@ jobs:
               return d.toISOString().split("T")[0];
             }
 
-            async function fetchJsonWithTimeout(url, timeoutMs = 8000) {
+            async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 8000) {
               const controller = new AbortController();
               const timer = setTimeout(() => controller.abort(), timeoutMs);
               try {
-                const res = await fetch(url, { signal: controller.signal });
+                const res = await fetch(url, { ...options, signal: controller.signal });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 return await res.json();
               } finally {
@@ -41,7 +45,31 @@ jobs:
               }
             }
 
-            async function fetchFawazIdr(currencyLower, tag) {
+            async function fetchLatestManualSnapshot() {
+              if (!sbUrl || !sbKey) return null;
+              try {
+                const endpoint = `${sbUrl}/rest/v1/fx_snapshots?id=eq.latest_manual&select=*`;
+                const rows = await fetchJsonWithTimeout(endpoint, {
+                  headers: {
+                    apikey: sbKey,
+                    Authorization: `Bearer ${sbKey}`
+                  }
+                });
+                if (!Array.isArray(rows) || rows.length === 0) return null;
+                const snap = rows[0];
+                const fetchedMs = new Date(snap.fetched_at).getTime();
+                const ageHours = (Date.now() - fetchedMs) / (1000 * 60 * 60);
+                if (!Number.isNaN(fetchedMs) && ageHours <= 24) {
+                  return snap;
+                }
+                return null;
+              } catch (err) {
+                console.warn("Supabase snapshot lookup skipped:", err.message);
+                return null;
+              }
+            }
+
+            async function fetchFawazPoint(currencyLower, tag) {
               const urls = [
                 `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${tag}/v1/currencies/${currencyLower}.json`,
                 `https://${tag}.currency-api.pages.dev/v1/currencies/${currencyLower}.json`
@@ -50,7 +78,9 @@ jobs:
                 try {
                   const data = await fetchJsonWithTimeout(url);
                   const val = data?.[currencyLower]?.idr;
-                  if (typeof val === "number" && val > 0) return val;
+                  if (typeof val === "number" && val > 0) {
+                    return { date: data.date || tag, rate: val };
+                  }
                 } catch (_) {}
               }
               return null;
@@ -66,6 +96,23 @@ jobs:
               };
             }
 
+            function computePercentChange(current, base) {
+              if (typeof current !== "number" || typeof base !== "number" || Number.isNaN(current) || Number.isNaN(base) || base <= 0) {
+                return 0;
+              }
+              return ((current - base) / base) * 100;
+            }
+
+            function findNearestDistinctBaseRate(pointsAsc, latestRate) {
+              for (let i = pointsAsc.length - 1; i >= 0; i--) {
+                const candidate = pointsAsc[i]?.rate;
+                if (typeof candidate === "number" && candidate > 0 && Math.abs(latestRate - candidate) > 0.0001) {
+                  return candidate;
+                }
+              }
+              return latestRate;
+            }
+
             function formatRp(val) {
               if (typeof val !== "number" || Number.isNaN(val)) return "Rp —";
               const decimals = val < 500 ? 2 : 0;
@@ -75,9 +122,8 @@ jobs:
               });
             }
 
-            function formatChange(current, base) {
-              if (!base || base <= 0) return "• 0,00%";
-              const pct = ((current - base) / base) * 100;
+            function formatPctBadge(pct) {
+              if (typeof pct !== "number" || Number.isNaN(pct)) return "• 0,00%";
               const str = Math.abs(pct).toFixed(2).replace(".", ",");
               if (pct > 0.005) return `▲ +${str}%`;
               if (pct < -0.005) return `▼ -${str}%`;
@@ -85,25 +131,52 @@ jobs:
             }
 
             (async () => {
-              let [jpyNow, sgdNow, jpyPrev1d, sgdPrev1d, jpyBase1y, sgdBase1y] = await Promise.all([
-                fetchFawazIdr("jpy", "latest"),
-                fetchFawazIdr("sgd", "latest"),
-                fetchFawazIdr("jpy", isoDaysAgo(1)),
-                fetchFawazIdr("sgd", isoDaysAgo(1)),
-                fetchFawazIdr("jpy", isoDaysAgo(365)),
-                fetchFawazIdr("sgd", isoDaysAgo(365))
-              ]);
+              const manualSnap = await fetchLatestManualSnapshot();
 
-              if (jpyNow === null || sgdNow === null) {
-                const fallback = await fetchOpenFxLatest();
-                if (jpyNow === null) jpyNow = fallback.jpy;
-                if (sgdNow === null) sgdNow = fallback.sgd;
+              let jpyNow, sgdNow, jpy1hrPct, sgd1hrPct, jpy1thPct, sgd1thPct, modeTag;
+
+              if (manualSnap) {
+                jpyNow = Number(manualSnap.jpy_rate);
+                sgdNow = Number(manualSnap.sgd_rate);
+                jpy1hrPct = Number(manualSnap.jpy_1hr_pct || 0);
+                sgd1hrPct = Number(manualSnap.sgd_1hr_pct || 0);
+                jpy1thPct = Number(manualSnap.jpy_1th_pct || 0);
+                sgd1thPct = Number(manualSnap.sgd_1th_pct || 0);
+                modeTag = "Manual Snapshot";
+              } else {
+                const offsets = [365, 240, 120, 60, 30, 14, 7, 5, 4, 3, 2, 1];
+                const [jpyLatest, sgdLatest, jpyHistRaw, sgdHistRaw] = await Promise.all([
+                  fetchFawazPoint("jpy", "latest"),
+                  fetchFawazPoint("sgd", "latest"),
+                  Promise.all(offsets.map(d => fetchFawazPoint("jpy", isoDaysAgo(d)))),
+                  Promise.all(offsets.map(d => fetchFawazPoint("sgd", isoDaysAgo(d))))
+                ]);
+
+                jpyNow = jpyLatest ? jpyLatest.rate : null;
+                sgdNow = sgdLatest ? sgdLatest.rate : null;
+                modeTag = "CurrencyAPI";
+
+                if (jpyNow === null || sgdNow === null) {
+                  const fallback = await fetchOpenFxLatest();
+                  if (jpyNow === null) jpyNow = fallback.jpy;
+                  if (sgdNow === null) sgdNow = fallback.sgd;
+                  modeTag = "OpenFX";
+                }
+
+                const jpySorted = jpyHistRaw.filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+                const sgdSorted = sgdHistRaw.filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+
+                const jpy1hrBase = findNearestDistinctBaseRate(jpySorted, jpyNow);
+                const sgd1hrBase = findNearestDistinctBaseRate(sgdSorted, sgdNow);
+
+                const jpy1thBase = jpySorted.length > 0 ? jpySorted[0].rate : jpy1hrBase;
+                const sgd1thBase = sgdSorted.length > 0 ? sgdSorted[0].rate : sgd1hrBase;
+
+                jpy1hrPct = computePercentChange(jpyNow, jpy1hrBase);
+                sgd1hrPct = computePercentChange(sgdNow, sgd1hrBase);
+                jpy1thPct = computePercentChange(jpyNow, jpy1thBase);
+                sgd1thPct = computePercentChange(sgdNow, sgd1thBase);
               }
-
-              const safeJpyPrev = jpyPrev1d || jpyNow;
-              const safeSgdPrev = sgdPrev1d || sgdNow;
-              const safeJpy1y = jpyBase1y || safeJpyPrev;
-              const safeSgd1y = sgdBase1y || safeSgdPrev;
 
               const nowWib = new Date().toLocaleString("id-ID", {
                 timeZone: "Asia/Jakarta",
@@ -116,10 +189,10 @@ jobs:
 
               const text = [
                 "📊 *Update Pasar Uang — Catatan*",
-                `🕒 ${nowWib} WIB`,
+                `🕒 ${nowWib} WIB • _${modeTag}_`,
                 "",
-                `🇯🇵 1 JPY = ${formatRp(jpyNow)} (${formatChange(jpyNow, safeJpyPrev)} 1HR | ${formatChange(jpyNow, safeJpy1y)} 1TH)`,
-                `🇸🇬 1 SGD = ${formatRp(sgdNow)} (${formatChange(sgdNow, safeSgdPrev)} 1HR | ${formatChange(sgdNow, safeSgd1y)} 1TH)`,
+                `🇯🇵 1 JPY = ${formatRp(jpyNow)} (${formatPctBadge(jpy1hrPct)} 1HR | ${formatPctBadge(jpy1thPct)} 1TH)`,
+                `🇸🇬 1 SGD = ${formatRp(sgdNow)} (${formatPctBadge(sgd1hrPct)} 1HR | ${formatPctBadge(sgd1thPct)} 1TH)`,
                 "",
                 "🔗 [Buka Aplikasi Catatan](https://akortremak.github.io/catatan/)"
               ].join("\n");
