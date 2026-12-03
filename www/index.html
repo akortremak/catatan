@@ -925,7 +925,7 @@
               <button type="button" class="range-btn" data-range="1BLN" onclick="setMarketRange('1BLN')">1BLN</button>
               <button type="button" class="range-btn active" data-range="1TH" onclick="setMarketRange('1TH')">1TH</button>
             </div>
-            <button type="button" class="refresh-market-btn" id="refreshMarketBtn" onclick="fetchMarketRates(true)" title="Perbarui Kurs & Simpan Snapshot">
+            <button type="button" class="refresh-market-btn" id="refreshMarketBtn" onclick="fetchMarketRates(true)" title="Perbarui Kurs, Simpan Snapshot & Picu Notif Telegram">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="23 4 23 10 17 10"></polyline>
                 <polyline points="1 20 1 14 7 14"></polyline>
@@ -1043,6 +1043,12 @@
   <script>
     const SUPABASE_URL = 'https://cgsslmcogkxkkswfqazj.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_zzs6Xim10YAJqDzhMBxEOA_B2ZW4uoV';
+
+    // Konfigurasi GitHub Actions workflow_dispatch (Opsi 1)
+    const GH_OWNER = 'akortremak';
+    const GH_REPO = 'catatan';
+    const GH_WORKFLOW_FILE = 'daily-fx-notif.yml';
+    const GH_ACTIONS_TOKEN = ''; // Opsional: isi langsung atau biarkan kosong agar diminta sekali & disimpan di localStorage
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     let activeType = 'Pengeluaran';
@@ -1335,11 +1341,66 @@
       }
     }
 
+    function getGitHubDispatchToken(allowPrompt = false) {
+      if (GH_ACTIONS_TOKEN && GH_ACTIONS_TOKEN.trim()) {
+        return GH_ACTIONS_TOKEN.trim();
+      }
+      const saved = localStorage.getItem('catatan_gh_dispatch_token') || '';
+      if (saved.trim()) return saved.trim();
+      if (!allowPrompt) return '';
+
+      const entered = window.prompt(
+        'Masukkan GitHub Fine-Grained Token (izin Actions: Read & Write untuk repo catatan) agar tombol refresh memicu notif Telegram:'
+      );
+      if (entered && entered.trim()) {
+        const cleanToken = entered.trim();
+        localStorage.setItem('catatan_gh_dispatch_token', cleanToken);
+        return cleanToken;
+      }
+      return '';
+    }
+
+    async function triggerTelegramWorkflowDispatch() {
+      const token = getGitHubDispatchToken(true);
+      if (!token) {
+        return { ok: false, reason: 'NoToken' };
+      }
+
+      const endpoint = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/actions/workflows/${GH_WORKFLOW_FILE}/dispatches`;
+      const headers = {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json'
+      };
+
+      for (const refName of ['main', 'master']) {
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ ref: refName })
+          });
+          if (res.status === 204 || res.ok) {
+            return { ok: true, ref: refName };
+          }
+          if (res.status === 401 || res.status === 403) {
+            localStorage.removeItem('catatan_gh_dispatch_token');
+            return { ok: false, reason: `Auth ${res.status}` };
+          }
+        } catch (err) {
+          console.warn('Workflow dispatch error:', err);
+          return { ok: false, reason: 'NetErr' };
+        }
+      }
+      return { ok: false, reason: '404' };
+    }
+
     async function fetchMarketRates(isManualRefresh = false) {
       const btn = document.getElementById('refreshMarketBtn');
       const statusEl = document.getElementById('marketStatusText');
       btn.classList.add('spinning');
-      statusEl.textContent = isManualRefresh ? '• Saving...' : '• Sync...';
+      statusEl.textContent = isManualRefresh ? '• Saving & Tele...' : '• Sync...';
 
       const todayIso = getDateOffsetIso(0);
       const offsets = [365, 240, 120, 60, 30, 14, 7, 5, 4, 3, 2, 1];
@@ -1398,6 +1459,8 @@
         localStorage.setItem('catatan_fx_unified_cache', JSON.stringify(latestMarketData));
 
         let savedToCloud = false;
+        let teleStatusTag = '';
+
         if (isManualRefresh) {
           savedToCloud = await saveManualSnapshotToSupabase({
             id: 'latest_manual',
@@ -1412,11 +1475,14 @@
             source_label: sourceLabel,
             fetched_at: new Date().toISOString()
           });
+
+          const dispatchRes = await triggerTelegramWorkflowDispatch();
+          teleStatusTag = dispatchRes.ok ? ' • Tele queued' : ` • Tele ${dispatchRes.reason}`;
         }
 
         renderMarketForRange();
         if (isManualRefresh && savedToCloud) {
-          statusEl.textContent = `• Saved ${jamMenit}`;
+          statusEl.textContent = `• Saved ${jamMenit}${teleStatusTag}`;
         }
       } catch (err) {
         console.warn('Market fetch error:', err);
